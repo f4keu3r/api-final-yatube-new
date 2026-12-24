@@ -1,22 +1,65 @@
+"""Модели приложения posts: публикации, комментарии, сообщества и подписки."""
+
 from django.contrib.auth import get_user_model
 from django.db import models
 
 User = get_user_model()
 
 
+class Group(models.Model):
+    """Сообщество (группа), к которому можно привязать публикацию.
+
+    Attributes:
+        title: Название сообщества.
+        slug: Уникальный slug сообщества.
+        description: Описание сообщества.
+    """
+
+    title = models.CharField(max_length=200)
+    slug = models.SlugField(unique=True)
+    description = models.TextField()
+
+    def __str__(self):
+        """Возвращает название сообщества."""
+        return self.title
+
+
 class Post(models.Model):
+    """Публикация пользователя.
+
+    Attributes:
+        text: Текст публикации.
+        pub_date: Дата и время публикации (заполняется автоматически).
+        author: Автор публикации.
+        image: Изображение, прикреплённое к публикации (необязательно).
+        group: Сообщество, к которому относится публикация (необязательно).
+    """
+
     text = models.TextField()
     pub_date = models.DateTimeField('Дата публикации', auto_now_add=True)
     author = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name='posts')
     image = models.ImageField(
         upload_to='posts/', null=True, blank=True)
+    group = models.ForeignKey(
+        Group, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='posts')
 
     def __str__(self):
+        """Возвращает текст публикации."""
         return self.text
 
 
 class Comment(models.Model):
+    """Комментарий к публикации.
+
+    Attributes:
+        author: Автор комментария.
+        post: Публикация, к которой оставлен комментарий.
+        text: Текст комментария.
+        created: Дата и время создания комментария (заполняется автоматически).
+    """
+
     author = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name='comments')
     post = models.ForeignKey(
@@ -24,3 +67,27 @@ class Comment(models.Model):
     text = models.TextField()
     created = models.DateTimeField(
         'Дата добавления', auto_now_add=True, db_index=True)
+
+
+class Follow(models.Model):
+    """Подписка одного пользователя на другого.
+
+    Attributes:
+        user: Пользователь, который подписывается.
+        following: Пользователь, на которого подписываются.
+    """
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='following')
+    following = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='followers')
+
+    class Meta:
+        """Ограничения модели Follow."""
+
+        constraints = (
+            models.UniqueConstraint(
+                fields=('user', 'following'),
+                name='unique_follow'
+            ),
+        )
